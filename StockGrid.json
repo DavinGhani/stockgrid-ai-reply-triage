@@ -1,0 +1,493 @@
+{
+  "name": "StockGrid",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "stockgrid-reply",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -384,
+        -80
+      ],
+      "id": "ad7b7c03-4a67-44ca-877f-5168fa22b56b",
+      "name": "Webhook",
+      "webhookId": "4525356b-a43e-432b-bd72-4cdfe0b160c4"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filterGroups\": [\n    {\n      \"filters\": [\n        {\n          \"propertyName\": \"email\",\n          \"operator\": \"EQ\",\n          \"value\": \"{{ $json.body.sender_email }}\"\n        }\n      ]\n    }\n  ],\n  \"properties\": [\"firstname\", \"lastname\", \"email\", \"jobtitle\"]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -208,
+        -64
+      ],
+      "id": "652a1a82-8641-4038-b016-6a3b541ce8be",
+      "name": "HubSpot - Search Contact",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rgFplWc9be74Cg92",
+          "name": "HubSpot Private App"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9d29f3c1-91d4-4caf-bfaf-02875b489be9",
+              "leftValue": "={{ $json.total }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        16,
+        -64
+      ],
+      "id": "5bb32bc2-f9b5-43af-9bc1-f7755a5ef63d",
+      "name": "Contact Found?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "YOUR_DISCORD_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"content\": \"⚠️ **Unknown Sender Reply:** Email dari `{{ $('Webhook').item.json.body.sender_email }}` belum terdaftar di HubSpot.\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        32
+      ],
+      "id": "d14fe2fa-f3f9-4fcf-9720-210f7f6d813a",
+      "name": "Discord - Unknown Sender"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.hubapi.com/crm/v3/objects/contacts/{{ $('HubSpot - Search Contact').item.json.results[0].id }}?associations=deals,companies",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        -160
+      ],
+      "id": "ef04b02f-5e51-41ca-8748-e4bed00f36c7",
+      "name": "HubSpot - Get Associations",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rgFplWc9be74Cg92",
+          "name": "HubSpot Private App"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.hubapi.com/crm/v3/objects/companies/{{ $json.associations.companies.results[0].id }}?properties=name,domain,industry,warehouse_context",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        464,
+        -160
+      ],
+      "id": "016ac904-02c2-4d96-96c3-d5f383bb1b7b",
+      "name": "HubSpot - Get Company",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rgFplWc9be74Cg92",
+          "name": "HubSpot Private App"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.hubapi.com/crm/v3/objects/deals/{{ $('HubSpot - Get Associations').item.json.associations.deals.results[0].id }}?properties=dealname,dealstage,amount,reply_intent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        688,
+        -160
+      ],
+      "id": "81a65d69-59e7-4358-af82-e05dff1e0e99",
+      "name": "HubSpot - Get Deal",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rgFplWc9be74Cg92",
+          "name": "HubSpot Private App"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  JSON.stringify({\n    contents: [\n      {\n        parts: [\n          {\n            text: \"You are an AI GTM & Sales Triage Agent for StockGrid (a B2B Omnichannel Inventory & Warehouse Management SaaS in Indonesia).\\n\\nPRODUCT PLAYBOOK:\\n- Core Value: Real-time multi-warehouse stock sync across Shopee, Tokopedia, TikTok Shop, and B2B wholesale; prevents overselling during twin-date promos & TikTok Live; supports batch/FEFO expiry and serial number tracking; 2-way integration with Accurate & Jurnal.\\n- Pricing Tiers: Starter ($2,400/yr: up to 2 warehouses, 1,000 SKUs), Growth ($3,600/yr: up to 3 warehouses, 3,000 SKUs, FEFO/serial tracking), Enterprise ($4,800+/yr: 4+ warehouses, unlimited SKUs, ERP/Accurate/Jurnal integration).\\n- Competitor Positioning: vs Jubelio (StockGrid handles complex multi-warehouse B2B + D2C allocation & batch/FEFO far deeper); vs Odoo (faster 2-week deployment without heavy custom IT maintenance).\\n\\nPROSPECT CONTEXT:\\n- Contact: \" + $('HubSpot - Search Contact').item.json.results[0].properties.firstname + \" \" + $('HubSpot - Search Contact').item.json.results[0].properties.lastname + \" (\" + $('HubSpot - Search Contact').item.json.results[0].properties.jobtitle + \")\\n- Company: \" + $('HubSpot - Get Company').item.json.properties.name + \"\\n- Warehouse Context: \" + $('HubSpot - Get Company').item.json.properties.warehouse_context + \"\\n- Current Deal Stage: \" + $('HubSpot - Get Deal').item.json.properties.dealstage + \"\\n\\nINCOMING EMAIL:\\n- Subject: \" + $('Webhook').item.json.body.subject + \"\\n- Body: \" + $('Webhook').item.json.body.reply_body + \"\\n\\nTASK:\\n1. Classify intent_category into exactly one of: INTERESTED_DEMO, PRICING_INQUIRY, OBJECTION_COMPETITOR, TIMING_LATER, UNSUBSCRIBE. (If both competitor/timing and demo request appear, prioritize INTERESTED_DEMO).\\n2. Set target_deal_stage: appointmentscheduled (for INTERESTED_DEMO), presentationscheduled (for PRICING_INQUIRY), qualifiedtobuy (for OBJECTION_COMPETITOR or TIMING_LATER), or closedlost (for UNSUBSCRIBE).\\n3. Set urgency: High, Medium, or Low.\\n4. Write a concise, polite Bahasa Indonesia email draft reply (draft_reply) tailored to their warehouse context and playbook.\"\n          }\n        ]\n      }\n    ],\n    generationConfig: {\n      temperature: 0.2,\n      responseMimeType: \"application/json\",\n      responseSchema: {\n        type: \"OBJECT\",\n        properties: {\n          intent_category: {\n            type: \"STRING\",\n            enum: [\"INTERESTED_DEMO\", \"PRICING_INQUIRY\", \"OBJECTION_COMPETITOR\", \"TIMING_LATER\", \"UNSUBSCRIBE\"]\n          },\n          target_deal_stage: {\n            type: \"STRING\",\n            enum: [\"appointmentscheduled\", \"presentationscheduled\", \"qualifiedtobuy\", \"closedlost\"]\n          },\n          urgency: {\n            type: \"STRING\",\n            enum: [\"High\", \"Medium\", \"Low\"]\n          },\n          summary_note: { type: \"STRING\" },\n          draft_reply: { type: \"STRING\" }\n        },\n        required: [\"intent_category\", \"target_deal_stage\", \"urgency\", \"summary_note\", \"draft_reply\"]\n      }\n    }\n  })\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        912,
+        -160
+      ],
+      "id": "a22a953c-6ab3-4172-a614-70a6e2328e0f",
+      "name": "Gemini - Classify & Draft Reply",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "xrtRiWVGue0iq8VX",
+          "name": "Google Gemini API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.candidates[0].content.parts[0].text;\nconst parsed = JSON.parse(rawText);\nreturn [{ json: parsed }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        -160
+      ],
+      "id": "a7e46917-9f4a-4ea6-a8c0-9ebb076906aa",
+      "name": "Parse AI Decision"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.hubapi.com/crm/v3/objects/deals/{{ $('HubSpot - Get Deal').item.json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  JSON.stringify({\n    properties: {\n      dealstage: $('Parse AI Decision').item.json.target_deal_stage,\n      reply_intent: $('Parse AI Decision').item.json.intent_category\n    }\n  })\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1360,
+        -160
+      ],
+      "id": "f951a7f7-a01f-4320-b5b1-c5d57b26a51a",
+      "name": "HubSpot - Update Deal",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "rgFplWc9be74Cg92",
+          "name": "HubSpot Private App"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Parse AI Decision').item.json.urgency }}",
+                    "rightValue": "High",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "46f88b59-e679-45be-9c90-23520987be20"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "2b6265ff-e45b-404c-a248-9b6ff5a0ae06",
+                    "leftValue": "={{ $('Parse AI Decision').item.json.urgency }}",
+                    "rightValue": "Medium",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1568,
+        -176
+      ],
+      "id": "0866ac7a-e8f3-4f81-a08d-259350749e85",
+      "name": "Route by Urgency"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "YOUR_DISCORD_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  JSON.stringify({\n    content: \"🔥 **[HIGH PRIORITY - \" + $('Parse AI Decision').item.json.intent_category + \"]**\\n**Company:** \" + $('HubSpot - Get Company').item.json.properties.name + \"\\n**Deal:** \" + $('HubSpot - Get Deal').item.json.properties.dealname + \" → `\" + $('Parse AI Decision').item.json.target_deal_stage + \"`\\n**AI Summary:** \" + $('Parse AI Decision').item.json.summary_note + \"\\n**HubSpot Link:** \" + $('HubSpot - Get Deal').item.json.url + \"\\n\\n**✉️ Draft Reply:**\\n```text\\n\" + $('Parse AI Decision').item.json.draft_reply + \"\\n```\"\n  })\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1824,
+        -352
+      ],
+      "id": "1fdd91d9-25ef-4842-a9b9-17307cc75506",
+      "name": "Discord - Hot Lead Approval"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "YOUR_DISCORD_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  JSON.stringify({\n    content: \"🟡 **[MEDIUM PRIORITY - \" + $('Parse AI Decision').item.json.intent_category + \"]**\\n**Company:** \" + $('HubSpot - Get Company').item.json.properties.name + \"\\n**Deal:** \" + $('HubSpot - Get Deal').item.json.properties.dealname + \" → `\" + $('Parse AI Decision').item.json.target_deal_stage + \"`\\n**AI Summary:** \" + $('Parse AI Decision').item.json.summary_note + \"\\n**HubSpot Link:** \" + $('HubSpot - Get Deal').item.json.url + \"\\n\\n**✉️ Draft Reply:**\\n```text\\n\" + $('Parse AI Decision').item.json.draft_reply + \"\\n```\"\n  })\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1824,
+        -176
+      ],
+      "id": "6d8b0385-f9d3-499b-8211-ec69c1410a46",
+      "name": "Discord - Medium Lead Approval"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "YOUR_DISCORD_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  JSON.stringify({\n    content: \"⛔ **[LOW PRIORITY - \" + $('Parse AI Decision').item.json.intent_category + \"]**\\n**Company:** \" + $('HubSpot - Get Company').item.json.properties.name + \"\\n**Deal:** \" + $('HubSpot - Get Deal').item.json.properties.dealname + \" → `\" + $('Parse AI Decision').item.json.target_deal_stage + \"`\\n**AI Summary:** \" + $('Parse AI Decision').item.json.summary_note + \"\\n**HubSpot Link:** \" + $('HubSpot - Get Deal').item.json.url + \"\\n\\n**✉️ Draft Reply:**\\n```text\\n\" + $('Parse AI Decision').item.json.draft_reply + \"\\n```\"\n  })\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1824,
+        0
+      ],
+      "id": "508183d6-980a-4a29-a496-046fd2c18fc4",
+      "name": "Discord - Low Lead Approval"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HubSpot - Search Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot - Search Contact": {
+      "main": [
+        [
+          {
+            "node": "Contact Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contact Found?": {
+      "main": [
+        [
+          {
+            "node": "HubSpot - Get Associations",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discord - Unknown Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot - Get Associations": {
+      "main": [
+        [
+          {
+            "node": "HubSpot - Get Company",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot - Get Company": {
+      "main": [
+        [
+          {
+            "node": "HubSpot - Get Deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot - Get Deal": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Classify & Draft Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Classify & Draft Reply": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Decision": {
+      "main": [
+        [
+          {
+            "node": "HubSpot - Update Deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot - Update Deal": {
+      "main": [
+        [
+          {
+            "node": "Route by Urgency",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Urgency": {
+      "main": [
+        [
+          {
+            "node": "Discord - Hot Lead Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discord - Medium Lead Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discord - Low Lead Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "02a4368e-7e4c-4fee-a3d6-fe4d08e076c0",
+  "meta": {
+    "instanceId": "8aabe498379d548f367407ec2632509cc6dfb2f0ffdde51ce9bb3ef93d6b5b90"
+  },
+  "nodeGroups": [],
+  "id": "50AogsCsU3mb1SIP",
+  "tags": []
+}

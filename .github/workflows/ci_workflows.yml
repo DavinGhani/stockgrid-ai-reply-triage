@@ -1,0 +1,73 @@
+name: CI - Workflow, Dataset & Secret Guardrail
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  validate-artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile Python simulator script
+        run: python -m py_compile simulate_replies.py
+
+      - name: Validate n8n workflow JSON, dataset schema & secret leaks
+        run: |
+          python - << 'EOF'
+          import csv
+          import json
+          import re
+          from pathlib import Path
+
+          # 1. Validate n8n workflow JSON structure & secret hygiene
+          wf_path = Path("workflows/stockgrid_reply_triage_workflow.json")
+          assert wf_path.exists(), f"Missing workflow file: {wf_path}"
+          raw_wf = wf_path.read_text(encoding="utf-8")
+          wf_data = json.loads(raw_wf)
+
+          assert "nodes" in wf_data and len(wf_data["nodes"]) >= 10, "Invalid or incomplete n8n workflow nodes."
+          assert "connections" in wf_data, "Missing n8n node connections."
+
+          secret_patterns = [
+              (r"pat-[a-zA-Z0-9\-]{20,}", "HubSpot Private App Token"),
+              (r"AIzaSy[a-zA-Z0-9_\-]{25,}", "Google Gemini API Key"),
+              (r"https://discord\.com/api/webhooks/\d+/[a-zA-Z0-9_\-]+", "Live Discord Webhook URL"),
+          ]
+          for pattern, label in secret_patterns:
+              assert not re.search(pattern, raw_wf), f"Security Alert: {label} detected in {wf_path}!"
+
+          # 2. Validate CSV dataset integrity
+          csv_path = Path("data/stockgrid_initial_prospects_12.csv")
+          assert csv_path.exists(), f"Missing dataset file: {csv_path}"
+          required_cols = {
+              "Company Name", "Company Domain Name", "Industry", "Warehouse Context",
+              "First Name", "Last Name", "Email", "Job Title", "Deal Name",
+              "Pipeline", "Deal Stage", "Amount", "Reply Intent",
+              "test_expected_intent", "test_reply_subject", "test_reply_body"
+          }
+          allowed_intents = {
+              "INTERESTED_DEMO", "PRICING_INQUIRY", "OBJECTION_COMPETITOR",
+              "TIMING_LATER", "UNSUBSCRIBE"
+          }
+
+          with csv_path.open(mode="r", encoding="utf-8") as f:
+              reader = csv.DictReader(f)
+              assert required_cols.issubset(set(reader.fieldnames or [])), "Missing required CSV columns."
+              rows = list(reader)
+              assert len(rows) == 12, f"Expected 12 rows in dataset, found {len(rows)}."
+              for row in rows:
+                  assert "@" in row["Email"], f"Invalid email format: {row['Email']}"
+                  assert row["test_expected_intent"] in allowed_intents, f"Invalid intent: {row['test_expected_intent']}"
+
+          print("All CI checks passed: n8n workflow JSON, secret scan, and CSV schema verified.")
+          EOF
