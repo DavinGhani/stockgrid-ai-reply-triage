@@ -9,7 +9,7 @@
 
 An event-driven **Middle-of-Funnel (MoFu) Go-to-Market (GTM) automation workflow** built with **self-hosted n8n**, **Google Gemini (`gemini-3.5-flash-lite`)**, **HubSpot CRM REST API v3**, and **Discord**.
 
-Designed as a companion to [`fakturflow-gtm-pipeline`](https://github.com/DavinGhani/fakturflow-gtm-pipeline) (which handles Top-of-Funnel account qualification via Python and GitHub Actions), this repository addresses the **inbound reply triage and deal-progression bottleneck**. When a simulated prospect replies to an outbound sequence, the workflow hydrates account context from HubSpot, classifies buyer intent via schema-enforced JSON output, mutates CRM deal stages automatically, and dispatches tailored Bahasa Indonesia response drafts to Discord for **Human-in-the-Loop (HITL)** approval.
+Built to solve the **inbound reply triage and CRM deal-progression bottleneck** in B2B outbound sales, this system automates the post-reply operational loop. When a simulated prospect replies to an outbound sequence, the workflow hydrates account context from HubSpot, classifies buyer intent via schema-enforced JSON output, mutates CRM deal stages automatically, and dispatches tailored Bahasa Indonesia response drafts to Discord for **Human-in-the-Loop (HITL)** sales approval.
 
 ---
 
