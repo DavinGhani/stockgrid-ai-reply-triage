@@ -30,7 +30,7 @@ jobs:
           from pathlib import Path
 
           # 1. Validate n8n workflow JSON structure & secret hygiene
-          wf_path = Path("workflows/stockgrid_reply_triage_workflow.json")
+          wf_path = Path("workflows/StockGrid.json")
           assert wf_path.exists(), f"Missing workflow file: {wf_path}"
           raw_wf = wf_path.read_text(encoding="utf-8")
           wf_data = json.loads(raw_wf)
